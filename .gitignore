@@ -1,0 +1,17 @@
+# Python
+backend/.venv/
+__pycache__/
+.pytest_cache/
+
+# Secrets
+backend/.env
+.env
+
+# Local medallion data (1.5 GB+): rebuild with the "Full refresh" job
+backend/data/
+
+# Generated
+fabric/notebooks/dist/
+
+# Local tooling
+.claude/
