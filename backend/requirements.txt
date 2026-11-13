@@ -1,0 +1,16 @@
+fastapi>=0.165
+uvicorn[standard]>=0.54
+pydantic-settings>=2.16
+httpx>=0.28
+duckdb>=2.0
+# Fabric mode: Warehouse SQL endpoint (bundled ODBC driver, no system install) + Entra ID tokens
+mssql-python>=1.18
+azure-identity>=1.27
+# station -> taxi zone (point in polygon)
+pyshp>=2.3
+pyproj>=3.7
+shapely>=2.1
+# data assistant (GPT-6 Luna via the Responses API)
+openai>=3.59
+# tests
+pytest>=8
