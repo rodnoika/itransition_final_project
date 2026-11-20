@@ -1,0 +1,91 @@
+{
+  "name": "pl_daily_refresh",
+  "_comment": "TEMPLATE. Replace every <...> placeholder with the item IDs from your workspace (open the item; the GUID is in the URL), or rebuild it in the pipeline canvas following fabric/README.md. Schedule: daily 06:00 UTC.",
+  "properties": {
+    "parameters": {
+      "start_month": { "type": "string", "defaultValue": "2024-10" },
+      "end_month": { "type": "string", "defaultValue": "" }
+    },
+    "activities": [
+      {
+        "name": "Bronze taxi",
+        "type": "TridentNotebook",
+        "dependsOn": [],
+        "policy": { "timeout": "0.02:00:00", "retry": 2, "retryIntervalInSeconds": 120 },
+        "typeProperties": {
+          "notebookId": "<NB_01_BRONZE_TAXI_ID>",
+          "workspaceId": "<WORKSPACE_ID>",
+          "parameters": {
+            "start_month": { "value": { "value": "@pipeline().parameters.start_month", "type": "Expression" }, "type": "string" },
+            "end_month": { "value": { "value": "@pipeline().parameters.end_month", "type": "Expression" }, "type": "string" }
+          }
+        }
+      },
+      {
+        "name": "Bronze OpenAQ",
+        "type": "TridentNotebook",
+        "dependsOn": [{ "activity": "Bronze taxi", "dependencyConditions": ["Succeeded"] }],
+        "policy": { "timeout": "0.03:00:00", "retry": 1, "retryIntervalInSeconds": 300 },
+        "typeProperties": {
+          "notebookId": "<NB_02_BRONZE_OPENAQ_ID>",
+          "workspaceId": "<WORKSPACE_ID>",
+          "parameters": {
+            "start_month": { "value": { "value": "@pipeline().parameters.start_month", "type": "Expression" }, "type": "string" },
+            "end_month": { "value": { "value": "@json(activity('Bronze taxi').output.result.exitValue).end_month", "type": "Expression" }, "type": "string" },
+            "key_vault_url": { "value": "<KEY_VAULT_URL>", "type": "string" }
+          }
+        }
+      },
+      {
+        "name": "Refresh World Bank GDP",
+        "type": "RefreshDataflow",
+        "dependsOn": [],
+        "policy": { "timeout": "0.01:00:00", "retry": 2, "retryIntervalInSeconds": 60 },
+        "typeProperties": { "dataflowId": "<DF_WORLDBANK_GDP_ID>", "workspaceId": "<WORKSPACE_ID>", "notifyOption": "NoNotification" }
+      },
+      {
+        "name": "Refresh ECB FX",
+        "type": "RefreshDataflow",
+        "dependsOn": [],
+        "policy": { "timeout": "0.01:00:00", "retry": 2, "retryIntervalInSeconds": 60 },
+        "typeProperties": { "dataflowId": "<DF_ECB_FX_ID>", "workspaceId": "<WORKSPACE_ID>", "notifyOption": "NoNotification" }
+      },
+      {
+        "name": "Silver",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          { "activity": "Bronze OpenAQ", "dependencyConditions": ["Succeeded"] },
+          { "activity": "Refresh World Bank GDP", "dependencyConditions": ["Succeeded"] },
+          { "activity": "Refresh ECB FX", "dependencyConditions": ["Succeeded"] }
+        ],
+        "policy": { "timeout": "0.02:00:00", "retry": 1, "retryIntervalInSeconds": 120 },
+        "typeProperties": {
+          "notebookId": "<NB_03_SILVER_ID>",
+          "workspaceId": "<WORKSPACE_ID>",
+          "parameters": {
+            "start_month": { "value": { "value": "@pipeline().parameters.start_month", "type": "Expression" }, "type": "string" },
+            "end_month": { "value": { "value": "@json(activity('Bronze taxi').output.result.exitValue).end_month", "type": "Expression" }, "type": "string" }
+          }
+        }
+      },
+      {
+        "name": "Load Gold",
+        "type": "SqlServerStoredProcedure",
+        "dependsOn": [{ "activity": "Silver", "dependencyConditions": ["Succeeded"] }],
+        "policy": { "timeout": "0.01:00:00", "retry": 1, "retryIntervalInSeconds": 60 },
+        "linkedService": {
+          "name": "wh_analytics",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "<WAREHOUSE_ID>",
+              "endpoint": "<SQL_ENDPOINT_HOST>",
+              "workspaceId": "<WORKSPACE_ID>"
+            }
+          }
+        },
+        "typeProperties": { "storedProcedureName": "[gold].[usp_load_gold]" }
+      }
+    ]
+  }
+}
