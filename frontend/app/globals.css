@@ -1,0 +1,120 @@
+@import "tailwindcss";
+
+/* Colour encodes the dataset everywhere: taxi = cab yellow, air = haze violet,
+   USD = dollar green, EUR = euro blue. Neutrals are cool grey-green slate. */
+:root {
+  --page: #edf0ee;
+  --surface: #ffffff;
+  --surface-2: #f6f8f7;
+  --ink: #17202b;
+  --ink-2: #45505d;
+  --ink-3: #6f7a86;
+  --line: #d3dad6;
+  --line-strong: #b4beb9;
+
+  --taxi: #c99400;
+  --taxi-soft: #f6d873;
+  --air: #7a55a8;
+  --air-soft: #cdbbe4;
+  --usd: #2e7d4f;
+  --eur: #2b62c4;
+  --svc-green: #2a9d8f;
+  --svc-uber: #3b4450;
+  --svc-lyft: #c2187a;
+  --alert: #c2410c;
+  --ok: #2e7d4f;
+  --focus: #2b62c4;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #141a1f;
+    --surface: #1b2228;
+    --surface-2: #212a31;
+    --ink: #e5eaee;
+    --ink-2: #b3bdc6;
+    --ink-3: #8c97a2;
+    --line: #2d3740;
+    --line-strong: #44515c;
+
+    --taxi: #f2c230;
+    --taxi-soft: #6b5612;
+    --air: #b195dc;
+    --air-soft: #4b3a66;
+    --usd: #5fbb87;
+    --eur: #6e9cec;
+    --svc-green: #4cc3b5;
+    --svc-uber: #b9c3cc;
+    --svc-lyft: #ef6fb4;
+    --alert: #f08a5d;
+    --ok: #5fbb87;
+    --focus: #6e9cec;
+  }
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-taxi: var(--taxi);
+  --color-taxi-soft: var(--taxi-soft);
+  --color-air: var(--air);
+  --color-air-soft: var(--air-soft);
+  --color-usd: var(--usd);
+  --color-eur: var(--eur);
+  --color-svc-green: var(--svc-green);
+  --color-svc-uber: var(--svc-uber);
+  --color-svc-lyft: var(--svc-lyft);
+  --color-alert: var(--alert);
+  --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  background: var(--page);
+  color: var(--ink);
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* Recharts: inherit the slate palette */
+.recharts-cartesian-axis-tick-value {
+  fill: var(--ink-3);
+  font-size: 12px;
+}
+.recharts-cartesian-grid line {
+  stroke: var(--line);
+}
+.recharts-tooltip-wrapper .recharts-default-tooltip {
+  background: var(--surface) !important;
+  border: 1px solid var(--line-strong) !important;
+  border-radius: 4px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
