@@ -10,6 +10,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
+    BEGIN TRY
     BEGIN TRANSACTION;
 
     -- ----------------------------------------------------------------- dimensions
@@ -89,6 +90,13 @@ BEGIN
     GROUP BY DateKey, LocationKey, Parameter;
 
     COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        -- Leave Gold as it was and report the original error (e.g. a Silver table not yet visible
+        -- to the SQL endpoint; the pipeline retries this activity).
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
 END;
 GO
 

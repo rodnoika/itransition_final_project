@@ -69,10 +69,17 @@
         }
       },
       {
+        "name": "Wait for SQL endpoint sync",
+        "description": "Delta tables written by Spark reach the lakehouse SQL endpoint after a short delay.",
+        "type": "Wait",
+        "dependsOn": [{ "activity": "Silver", "dependencyConditions": ["Succeeded"] }],
+        "typeProperties": { "waitTimeInSeconds": 120 }
+      },
+      {
         "name": "Load Gold",
         "type": "SqlServerStoredProcedure",
-        "dependsOn": [{ "activity": "Silver", "dependencyConditions": ["Succeeded"] }],
-        "policy": { "timeout": "0.01:00:00", "retry": 1, "retryIntervalInSeconds": 60 },
+        "dependsOn": [{ "activity": "Wait for SQL endpoint sync", "dependencyConditions": ["Succeeded"] }],
+        "policy": { "timeout": "0.01:00:00", "retry": 3, "retryIntervalInSeconds": 120 },
         "linkedService": {
           "name": "wh_analytics",
           "properties": {

@@ -76,6 +76,9 @@ Refresh ECB FX (dataflow) ──────────────────
 
 * `end_month` empty means nb_01 detects the latest published TLC month. Later activities read
   it from `@json(activity('Bronze taxi').output.result.exitValue).end_month`.
+* Put a **Wait** activity (120 s) between Silver and Load Gold, and give Load Gold 3 retries
+  120 s apart: tables written by Spark appear in the lakehouse SQL endpoint after a short
+  delay, and the procedure fails with "Invalid object name" until they do.
 * Schedule: daily at 06:00 UTC. TLC publishes monthly, so most runs only refresh OpenAQ hours,
   FX and GDP. Completed months are skipped.
 
