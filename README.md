@@ -13,6 +13,7 @@ Sources -> Bronze -> Silver -> Gold (star schema) -> FastAPI -> Next.js
   local DuckDB file built by the same ETL in Python (`DATA_BACKEND=local`, default).
 * `frontend/`: Next.js dashboards.
 * `docs/data-dictionary.md`: tables, cleaning rules and lineage.
+* `docs/governance.md`: classification, access, secrets, data quality, refresh and retention.
 
 ## Pages
 

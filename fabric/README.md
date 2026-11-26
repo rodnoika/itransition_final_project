@@ -57,6 +57,22 @@ For each `.pq` file: New > Dataflow Gen2 > Get data > Blank query, then paste th
 Advanced editor. Connection: Web, anonymous. Data destination: Lakehouse `lh_mobility`, new table
 `bronze_worldbank_gdp` / `bronze_ecb_fx`, update method **Replace**.
 
+### Why OpenAQ uses a notebook, not Dataflow Gen2
+
+The brief suggests Dataflow Gen2 for OpenAQ. `nb_02_bronze_openaq` loads it instead because:
+
+* **Rate limit.** The free OpenAQ key allows 60 requests a minute and 2,000 an hour. Two years of
+  hourly data for 75 sensors took about 1,000 requests, so the loader has to pace itself,
+  wait out `429` responses and resume. Power Query has no reliable way to throttle or resume.
+* **One request per sensor and month.** `/v3/sensors/{id}/hours` returns at most 1,000 rows, so
+  the loader walks sensors × months. Months already in Bronze are skipped, so a daily run only
+  fetches new hours.
+* **Raw landing.** The notebook stores the API responses as JSON in Bronze unchanged; Silver
+  parses them. A dataflow would flatten them on the way in.
+
+World Bank and ECB are small, single-request sources, so they use Dataflow Gen2 as the brief
+describes.
+
 ## 5. Warehouse
 
 Open `wh_analytics` > New SQL query, run `01_create_gold.sql`, then `02_usp_load_gold.sql`.
