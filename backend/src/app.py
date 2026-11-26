@@ -29,6 +29,7 @@ from jobs import (
     UnknownJobError,
 )
 from rag import DocIndex
+from ratelimit import RateLimiter
 from settings import get_settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -59,6 +60,13 @@ assistant = Assistant(
     effort=settings.assistant_effort,
     max_rounds=settings.assistant_max_rounds,
 )
+assistant_limit = RateLimiter(settings.assistant_requests_per_hour, settings.assistant_global_requests_per_hour)
+
+
+def _client_id(request: Request) -> str:
+    # Behind Vercel and the Azure ingress the caller is the first X-Forwarded-For entry.
+    fwd = request.headers.get("x-forwarded-for", "")
+    return fwd.split(",")[0].strip() or (request.client.host if request.client else "unknown")
 
 app = FastAPI(
     title="NYC Mobility, Air Quality & Economy API",
@@ -112,7 +120,7 @@ def health() -> dict[str, Any]:
 
 @app.get("/api/meta/coverage")
 def coverage() -> dict[str, Any]:
-    return {"backend": settings.data_backend, **analytics.coverage()}
+    return {"backend": settings.data_backend, "read_only": settings.read_only, **analytics.coverage()}
 
 
 # --------------------------------------------------------------------------- mobility
@@ -222,13 +230,29 @@ class ChatRequest(BaseModel):
 
 @app.get("/api/assistant/status")
 def assistant_status() -> dict[str, Any]:
-    return {"configured": assistant.configured, "model": assistant.model}
+    return {
+        "configured": assistant.configured,
+        "model": assistant.model,
+        "requests_per_hour": settings.assistant_requests_per_hour or None,
+    }
 
 
 @app.post("/api/assistant/chat")
-def assistant_chat(body: ChatRequest) -> Any:
+def assistant_chat(body: ChatRequest, request: Request) -> Any:
     if body.messages[-1].role != "user":
         raise HTTPException(422, "The last message must come from the user")
+    if assistant.configured:
+        wait = assistant_limit.check(_client_id(request))
+        if wait is not None:
+            minutes = max(1, round(wait / 60))
+            return JSONResponse(
+                status_code=429,
+                headers={"Retry-After": str(int(wait) + 1)},
+                content={
+                    "detail": f"This demo allows a limited number of questions per hour. Try again in about {minutes} min.",
+                    "code": "assistant_rate_limited",
+                },
+            )
     try:
         ans = assistant.ask([m.model_dump() for m in body.messages])
     except AssistantNotConfiguredError as exc:
@@ -263,11 +287,16 @@ def list_jobs() -> dict[str, Any]:
         else:
             d_err = None
         out.append({**asdict(d), "latest": asdict(latest[0]) if latest else None, "error": d_err})
-    return {"backend": settings.data_backend, "jobs": out}
+    return {"backend": settings.data_backend, "read_only": settings.read_only, "jobs": out}
 
 
 @app.post("/api/jobs/{key}/run", status_code=202)
-def run_job(key: str) -> dict[str, Any]:
+def run_job(key: str) -> Any:
+    if settings.read_only:
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "Refresh jobs are turned off on this public demo.", "code": "read_only"},
+        )
     try:
         return asdict(runner.run(key))
     except UnknownJobError:

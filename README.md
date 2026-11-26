@@ -60,6 +60,11 @@ ridge with gradient-boosted residuals. The one with the lowest MAPE makes the fo
 
 Most of the error comes from a few snowstorm days in early 2026; weather is not in the data.
 
+## Deploy
+
+Public demo: API on Azure Container Apps (`Dockerfile`, read-only data snapshot), web app on Vercel.
+Steps in [docs/deploy.md](docs/deploy.md).
+
 ## Tests
 
 ```powershell

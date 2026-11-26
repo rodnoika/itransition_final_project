@@ -1,0 +1,8 @@
+# Runtime dependencies of the API only (container image). The ETL and tests need requirements.txt.
+fastapi>=0.165
+uvicorn[standard]>=0.54
+pydantic-settings>=2.16
+httpx>=0.28
+duckdb>=2.0
+openai>=3.59
+scikit-learn>=1.9

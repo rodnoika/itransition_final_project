@@ -1,0 +1,10 @@
+# Send only what the API image needs (the raw data in backend/data is ~27 GB).
+**
+!backend/requirements-api.txt
+!backend/src/**
+!backend/data/warehouse.duckdb
+!README.md
+!docs/**
+!fabric/README.md
+!fabric/warehouse/**
+**/__pycache__

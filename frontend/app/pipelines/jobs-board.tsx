@@ -57,6 +57,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 export function JobsBoard() {
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [backend, setBackend] = useState<string>("");
+  const [readOnly, setReadOnly] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [history, setHistory] = useState<Instance[]>([]);
@@ -64,9 +65,10 @@ export function JobsBoard() {
 
   const refresh = useCallback(async () => {
     try {
-      const data = await call<{ backend: string; jobs: Job[] }>("/api/jobs");
+      const data = await call<{ backend: string; read_only?: boolean; jobs: Job[] }>("/api/jobs");
       setJobs(data.jobs);
       setBackend(data.backend);
+      setReadOnly(!!data.read_only);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -119,7 +121,12 @@ export function JobsBoard() {
           {error}
         </p>
       ) : null}
-      {backend ? (
+      {readOnly ? (
+        <p className="mb-4 max-w-[68ch] rounded-md border border-line-strong bg-surface px-4 py-3 text-[14px] text-ink-2">
+          This public demo shows a fixed copy of the data, so refresh jobs are turned off here. In the project, the same
+          jobs run daily as a Microsoft Fabric pipeline (Bronze → Silver → Gold).
+        </p>
+      ) : backend ? (
         <p className="mb-4 text-[14px] text-ink-3">
           {backend === "fabric"
             ? "Jobs run as Microsoft Fabric pipelines and notebooks in your workspace."
@@ -166,14 +173,16 @@ export function JobsBoard() {
                   >
                     {open === j.key ? "Hide history" : "History"}
                   </button>
-                  <button
-                    type="button"
-                    disabled={anyActive || starting !== null}
-                    onClick={() => run(j.key)}
-                    className="rounded border border-ink bg-ink px-3 py-1.5 text-[14px] font-semibold text-page disabled:opacity-40"
-                  >
-                    {starting === j.key ? "Starting…" : busy ? "Running…" : "Run now"}
-                  </button>
+                  {readOnly ? null : (
+                    <button
+                      type="button"
+                      disabled={anyActive || starting !== null}
+                      onClick={() => run(j.key)}
+                      className="rounded border border-ink bg-ink px-3 py-1.5 text-[14px] font-semibold text-page disabled:opacity-40"
+                    >
+                      {starting === j.key ? "Starting…" : busy ? "Running…" : "Run now"}
+                    </button>
+                  )}
                 </div>
               </div>
               {open === j.key ? (

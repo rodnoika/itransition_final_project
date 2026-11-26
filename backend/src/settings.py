@@ -24,6 +24,8 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     query_cache_seconds: int = 300
+    # Public demo: dashboards only, refresh jobs cannot be started.
+    read_only: bool = False
 
     # ---- Ingestion scope (shared by Fabric notebooks and the local ETL) ----
     taxi_start_month: str = "2024-10"
@@ -42,6 +44,9 @@ class Settings(BaseSettings):
     # none | low | medium | high | xhigh | max
     assistant_effort: str = "low"
     assistant_max_rounds: int = 8
+    # Questions per hour, per client and for the whole server (0 = no limit). Each question costs tokens.
+    assistant_requests_per_hour: int = 0
+    assistant_global_requests_per_hour: int = 0
 
     # ---- Local mode ----
     local_data_dir: Path = BACKEND_DIR / "data"

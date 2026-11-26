@@ -14,7 +14,7 @@ type Reply = {
   output_tokens: number;
 };
 type Message = { role: "user"; content: string } | ({ role: "assistant"; content: string } & Omit<Reply, "text">);
-type Status = { configured: boolean; model: string };
+type Status = { configured: boolean; model: string; requests_per_hour?: number | null };
 
 const HISTORY_LIMIT = 20;
 
@@ -268,7 +268,10 @@ export function Chat() {
           </button>
         </div>
         <div className="mt-1.5 flex justify-between text-[12px] text-ink-3">
-          <span>Enter to send, Shift+Enter for a new line</span>
+          <span>
+            Enter to send, Shift+Enter for a new line
+            {status?.requests_per_hour ? `. This demo allows ${status.requests_per_hour} questions per hour.` : ""}
+          </span>
           {messages.length ? (
             <button
               type="button"
