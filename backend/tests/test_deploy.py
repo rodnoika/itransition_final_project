@@ -57,6 +57,33 @@ def client(app_module):
         yield c
 
 
+def test_large_responses_are_gzipped(client):
+    r = client.get("/api/mobility/daily", headers={"Accept-Encoding": "gzip"})
+    assert r.status_code == 200 and r.headers.get("content-encoding") == "gzip"
+    assert r.json()["rows"]  # TestClient decodes it transparently
+
+
+def test_warmup_fills_the_query_cache(app_module):
+    from warmup import warm
+
+    a = app_module.analytics
+    a.clear_cache()
+    done = warm(a)  # no forecaster: one synthetic month is too short to forecast
+    assert done >= 50
+    before = len(a._cache)
+    a.mobility_summary(*a.default_range(), "yellow")  # a dashboard default: already cached
+    assert len(a._cache) == before
+
+
+def test_query_cache_is_bounded(app_module, monkeypatch):
+    a = app_module.analytics
+    monkeypatch.setattr(type(a), "MAX_ENTRIES", 8)
+    a.clear_cache()
+    for i in range(20):
+        a.q("SELECT ? AS x", (i,))
+    assert len(a._cache) <= 8
+
+
 def test_read_only_blocks_refresh_but_keeps_dashboards(client):
     jobs = client.get("/api/jobs").json()
     assert jobs["read_only"] is True and jobs["jobs"]

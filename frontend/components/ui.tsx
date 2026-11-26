@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { ApiError, SERVICE_KEYS, SERVICE_LABELS, type ServiceFilter } from "@/lib/api";
 import { Notice } from "./notice";
+import { PendingHint } from "./pending-hint";
 
 /** Question-led page header: the analytical question, then the data's answer in one sentence. */
 export function Question({ question, answer, children }: { question: string; answer: ReactNode; children?: ReactNode }) {
@@ -129,6 +130,7 @@ export function Tabs({
           className={`rounded px-3.5 py-1.5 text-[14px] ${it.active ? activeClass : "text-ink-2 hover:text-ink"}`}
         >
           {it.label}
+          <PendingHint />
         </Link>
       ))}
     </div>

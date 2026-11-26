@@ -89,7 +89,12 @@ export function RangeBar({ first, last, start, end }: { first: string; last: str
         >
           Apply
         </button>
-        {pending ? <span className="text-ink-3">Updating…</span> : null}
+        {pending ? (
+          <>
+            <span className="text-ink-3">Updating…</span>
+            <span aria-hidden className="pending-bar" />
+          </>
+        ) : null}
       </form>
     </div>
   );

@@ -78,6 +78,8 @@ def strength(r: float | None) -> str:
 
 
 class Analytics:
+    MAX_ENTRIES = 2000
+
     def __init__(self, db: Database, cache_seconds: int = 300):
         self.db = db
         self.ttl = cache_seconds
@@ -96,6 +98,9 @@ class Analytics:
         rows = [{k: _clean(v) for k, v in r.items()} for r in self.db.query(sql, key[1])]
         with self._lock:
             self._cache[key] = (now, rows)
+            if len(self._cache) > self.MAX_ENTRIES:  # custom date ranges are unbounded: drop the oldest quarter
+                for old in sorted(self._cache, key=lambda k: self._cache[k][0])[: self.MAX_ENTRIES // 4]:
+                    del self._cache[old]
         return rows
 
     def clear_cache(self) -> None:

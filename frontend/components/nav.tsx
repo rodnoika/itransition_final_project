@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import { PendingHint } from "./pending-hint";
 
 const ITEMS = [
   { href: "/", label: "Overview", swatch: null },
@@ -47,6 +48,7 @@ function Links() {
             >
               <span aria-hidden className={`size-2.5 shrink-0 rounded-[2px] ${it.swatch ?? "border border-ink-3"}`} />
               {it.label}
+              <PendingHint />
             </Link>
           </li>
         );

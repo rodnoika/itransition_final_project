@@ -1,7 +1,15 @@
 import "server-only";
+import { cacheLife } from "next/cache";
 
 /** Base URL of the FastAPI service, server side only (browser calls go through the /backend rewrite). */
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
+
+/**
+ * Seconds to keep API responses in the Next.js server cache. 0 (default) = always ask the API,
+ * which is right locally where refresh jobs change the data. The public demo serves a fixed
+ * snapshot, so it sets API_CACHE_SECONDS (e.g. 3600) and repeat views skip the API entirely.
+ */
+const CACHE_SECONDS = Number(process.env.API_CACHE_SECONDS ?? 0) || 0;
 
 export const SERVICE_KEYS = ["all", "yellow", "green", "rideshare"] as const;
 export type ServiceFilter = (typeof SERVICE_KEYS)[number];
@@ -24,13 +32,14 @@ export class ApiError extends Error {
 
 export type Search = Record<string, string | string[] | undefined>;
 
-export async function api<T>(path: string, params: Record<string, string | undefined> = {}): Promise<T> {
-  const qs = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => !!e[1]));
+type Fetched = { ok: true; body: unknown } | { ok: false; status: number; detail: string; code?: string };
+
+async function fetchJson(url: string): Promise<Fetched> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}${qs.size ? `?${qs}` : ""}`, { cache: "no-store" });
+    res = await fetch(url, { cache: "no-store" });
   } catch {
-    throw new ApiError(0, `The API at ${API_URL} is not reachable. Start it with: uvicorn app:app --app-dir src`);
+    return { ok: false, status: 0, detail: `The API at ${API_URL} is not reachable. Start it with: uvicorn app:app --app-dir src` };
   }
   if (!res.ok) {
     let detail = res.statusText;
@@ -40,9 +49,38 @@ export async function api<T>(path: string, params: Record<string, string | undef
       detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
       code = body.code;
     } catch {}
-    throw new ApiError(res.status, detail, code);
+    return { ok: false, status: res.status, detail, code };
   }
-  return res.json() as Promise<T>;
+  return { ok: true, body: await res.json() };
+}
+
+/** Cached variant. Throws on failure so that errors (cold start, timeouts) are never cached. */
+async function fetchJsonCached(url: string, seconds: number): Promise<unknown> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: seconds, expire: seconds * 24 });
+  const r = await fetchJson(url);
+  if (!r.ok) throw new Error(JSON.stringify(r));
+  return r.body;
+}
+
+export async function api<T>(path: string, params: Record<string, string | undefined> = {}): Promise<T> {
+  const qs = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => !!e[1]));
+  const url = `${API_URL}${path}${qs.size ? `?${qs}` : ""}`;
+  if (CACHE_SECONDS > 0) {
+    try {
+      return (await fetchJsonCached(url, CACHE_SECONDS)) as T;
+    } catch (e) {
+      let r: Fetched | null = null;
+      try {
+        r = JSON.parse(e instanceof Error ? e.message : String(e));
+      } catch {}
+      if (r && !r.ok) throw new ApiError(r.status, r.detail, r.code);
+      throw e;
+    }
+  }
+  const r = await fetchJson(url);
+  if (!r.ok) throw new ApiError(r.status, r.detail, r.code);
+  return r.body as T;
 }
 
 /** Pull the shared filters out of searchParams. */

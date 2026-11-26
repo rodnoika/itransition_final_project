@@ -19,6 +19,7 @@ az appservice plan create -n plan-nyc-analytics -g rg-nyc-analytics --location s
 az webapp create -n <app-name> -g rg-nyc-analytics --plan plan-nyc-analytics --runtime "PYTHON:3.12"
 az webapp config appsettings set -n <app-name> -g rg-nyc-analytics -o none --settings `
   SCM_DO_BUILD_DURING_DEPLOYMENT=true READ_ONLY=true DATA_BACKEND=local `
+  WARM_CACHE=true QUERY_CACHE_SECONDS=31536000 `
   ASSISTANT_REQUESTS_PER_HOUR=20 ASSISTANT_GLOBAL_REQUESTS_PER_HOUR=200 OPENAI_API_KEY=<key>
 az webapp config set -n <app-name> -g rg-nyc-analytics -o none --startup-file `
   "python -m uvicorn app:app --app-dir backend/src --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=*"
@@ -33,9 +34,14 @@ Germany West Central and Poland Central work. If `az` asks for multi-factor sign
 
 Check: `https://<app-name>.azurewebsites.net/api/health` returns `"status": "ok"`.
 
-The F1 plan is free: it sleeps after about 20 minutes without requests (the next request takes
-30-60 s) and allows 60 CPU minutes a day. For a demo day, switch to B1 (about $13 a month) and back:
-`az appservice plan update -n plan-nyc-analytics -g rg-nyc-analytics --sku B1`.
+`WARM_CACHE=true` runs the dashboards' default queries and the forecasts at startup, and the long
+`QUERY_CACHE_SECONDS` keeps them, since the snapshot never changes.
+
+The F1 plan is free: it unloads the app after about 20 minutes without requests (the next request
+takes 30-60 s) and allows 60 CPU minutes a day. The workflow `.github/workflows/keep-api-warm.yml`
+requests `/api/health` every 10 minutes to keep it loaded (free for public repositories; GitHub may
+delay scheduled runs at busy times). B1 with Always On avoids the sleep entirely (about $13 a month),
+but student subscriptions often have no B1 quota or capacity in the allowed regions.
 
 ### Container alternative
 
@@ -49,8 +55,11 @@ it to a registry first.
 1. Push the repository to GitHub.
 2. On vercel.com: **Add New → Project**, import the repository.
 3. **Root Directory**: `frontend`.
-4. **Environment Variables**: `API_URL` = `https://<app-name>.azurewebsites.net` (no trailing slash).
-5. **Deploy**.
+4. **Environment Variables**:
+   * `API_URL` = `https://<app-name>.azurewebsites.net` (no trailing slash)
+   * `API_CACHE_SECONDS` = `3600`: Next.js keeps API responses for an hour, so repeat views do not
+     call the API at all. Leave it unset locally, where refresh jobs change the data.
+5. **Deploy**. `frontend/vercel.json` runs the functions in `arn1` (Stockholm), next to the API.
 
 `API_URL` is read at build time (for the `/backend` proxy) and at run time, so after changing it,
 redeploy from the Deployments tab.

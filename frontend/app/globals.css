@@ -110,6 +110,59 @@ body {
   font-size: 13px;
 }
 
+/* Navigation feedback (components/pending-hint.tsx). Hidden for the first 150 ms. */
+.pending-spinner {
+  display: inline-block;
+  width: 0.75em;
+  height: 0.75em;
+  margin-left: 0.4em;
+  vertical-align: -0.05em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  opacity: 0;
+  visibility: hidden;
+}
+.pending-spinner.is-pending {
+  visibility: visible;
+  animation: pending-in 150ms ease 150ms forwards, pending-spin 700ms linear infinite;
+}
+.pending-bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 50;
+  height: 3px;
+  overflow: hidden;
+  opacity: 0;
+  animation: pending-in 150ms ease 150ms forwards;
+}
+.pending-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: var(--focus);
+  animation: pending-slide 1.1s ease-in-out infinite;
+}
+@keyframes pending-in {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pending-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes pending-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

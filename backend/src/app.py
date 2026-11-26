@@ -14,6 +14,7 @@ from typing import Annotated, Any, Literal
 import openai
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -76,6 +77,13 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["GET", "POST"], allow_headers=["*"]
 )
+# Daily series are 75-160 KB of JSON per page; gzip cuts that to about a sixth.
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+if settings.warm_cache:
+    from warmup import warm_in_background
+
+    warm_in_background(analytics, forecaster)
 
 
 @app.exception_handler(GoldNotBuiltError)

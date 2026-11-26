@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     query_cache_seconds: int = 300
     # Public demo: dashboards only, refresh jobs cannot be started.
     read_only: bool = False
+    # Run the dashboards' default queries and forecasts once at startup, so first visitors hit the cache.
+    warm_cache: bool = False
 
     # ---- Ingestion scope (shared by Fabric notebooks and the local ETL) ----
     taxi_start_month: str = "2024-10"
