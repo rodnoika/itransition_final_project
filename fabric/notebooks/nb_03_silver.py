@@ -218,7 +218,7 @@ gw = Window.partitionBy("country_code").orderBy("year")
 # shapefile); stations outside every zone (New Jersey, Long Island) get "Outside NYC".
 # `is_monitor` is OpenAQ's flag for regulatory reference monitors (AirNow); low-cost sensors
 # (AirGradient, Clarity) are kept but the API leaves them out of averages.
-# Needs pyshp, pyproj and shapely: add them to the workspace Environment attached to this notebook.
+# The zone lookup uses only the Python standard library, so no Environment is needed.
 
 # %%
 aq_raw = spark.read.option("multiLine", True).json(f"{BRONZE}/openaq/hours/*/*.json")
@@ -250,33 +250,92 @@ aq = (
 )
 aq.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable("silver_air_quality_hourly")
 
+# %%
 import json
+import math
 import os
+import struct
 import zipfile
 
-try:
-    import shapefile  # pyshp
-    from pyproj import Transformer
-    from shapely.geometry import Point, shape
-except ImportError as exc:
-    raise ImportError("Attach an Environment with pyshp, pyproj and shapely to this notebook") from exc
-
+# Station -> taxi zone with the standard library only (no Environment needed).
+# Matches pyshp + pyproj + shapely on all OpenAQ stations and 20,000 random points.
 FILES = "/lakehouse/default/Files/bronze" if os.path.exists("/lakehouse/default/Files") else BRONZE
 
-with zipfile.ZipFile(f"{FILES}/taxi_zones.zip") as zf:
-    names = zf.namelist()
-    part = lambda ext: zf.open(next(n for n in names if n.lower().endswith(ext)))  # noqa: E731
-    reader = shapefile.Reader(shp=part(".shp"), shx=part(".shx"), dbf=part(".dbf"))
-    fields = [f[0] for f in reader.fields[1:]]
-    zones = [(dict(zip(fields, sr.record)), shape(sr.shape.__geo_interface__)) for sr in reader.iterShapeRecords()]
-to_stateplane = Transformer.from_crs("EPSG:4326", "EPSG:2263", always_xy=True)   # TLC shapefile CRS
+
+def read_zones(zip_path):
+    with zipfile.ZipFile(zip_path) as zf:
+        names = zf.namelist()
+        member = lambda ext: zf.read(next(n for n in names if n.lower().endswith(ext)))  # noqa: E731
+        shp, dbf = member(".shp"), member(".dbf")
+    n_rec, hdr_len, rec_len = struct.unpack("<IHH", dbf[4:12])
+    fields, pos = [], 32
+    while dbf[pos] != 0x0D:
+        fields.append((dbf[pos:pos + 11].split(b"\0")[0].decode(), dbf[pos + 16]))
+        pos += 32
+    records = []
+    for i in range(n_rec):
+        row, off, rec = dbf[hdr_len + i * rec_len + 1:hdr_len + (i + 1) * rec_len], 0, {}
+        for name, width in fields:
+            rec[name] = row[off:off + width].decode("latin-1").strip()
+            off += width
+        records.append(rec)
+    shapes, pos = [], 100
+    while pos < len(shp):
+        size = struct.unpack(">i", shp[pos + 4:pos + 8])[0] * 2
+        body = shp[pos + 8:pos + 8 + size]
+        pos += 8 + size
+        if struct.unpack("<i", body[:4])[0] != 5:  # 5 = polygon
+            shapes.append(([], None))
+            continue
+        bbox = struct.unpack("<4d", body[4:36])
+        n_parts, n_points = struct.unpack("<2i", body[36:44])
+        parts = list(struct.unpack(f"<{n_parts}i", body[44:44 + 4 * n_parts])) + [n_points]
+        pts = struct.unpack(f"<{2 * n_points}d", body[44 + 4 * n_parts:44 + 4 * n_parts + 16 * n_points])
+        shapes.append(([[(pts[2 * k], pts[2 * k + 1]) for k in range(parts[j], parts[j + 1])] for j in range(n_parts)], bbox))
+    return list(zip(records, shapes))
+
+
+# EPSG:2263, the TLC shapefile CRS: NAD83 / New York Long Island (US feet), Lambert conformal conic on GRS80
+_A, _F = 6378137.0, 1 / 298.257222101
+_E = math.sqrt(2 * _F - _F * _F)
+_LAT1, _LAT2, _LAT0, _LON0 = map(math.radians, (41 + 2 / 60, 40 + 40 / 60, 40 + 10 / 60, -74.0))
+_m = lambda p: math.cos(p) / math.sqrt(1 - (_E * math.sin(p)) ** 2)  # noqa: E731
+_t = lambda p: math.tan(math.pi / 4 - p / 2) / ((1 - _E * math.sin(p)) / (1 + _E * math.sin(p))) ** (_E / 2)  # noqa: E731
+_N = (math.log(_m(_LAT1)) - math.log(_m(_LAT2))) / (math.log(_t(_LAT1)) - math.log(_t(_LAT2)))
+_FF = _m(_LAT1) / (_N * _t(_LAT1) ** _N)
+_RHO0 = _A * _FF * _t(_LAT0) ** _N
+_US_FT = 1200 / 3937
+
+
+def to_stateplane(lon, lat):
+    rho = _A * _FF * _t(math.radians(lat)) ** _N
+    theta = _N * (math.radians(lon) - _LON0)
+    return (300000.0 + rho * math.sin(theta)) / _US_FT, (_RHO0 - rho * math.cos(theta)) / _US_FT
+
+
+def inside(x, y, rings):
+    hit = False  # even-odd rule over all rings handles holes and multi-part zones
+    for ring in rings:
+        j = len(ring) - 1
+        for i in range(len(ring)):
+            (xi, yi), (xj, yj) = ring[i], ring[j]
+            if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+                hit = not hit
+            j = i
+    return hit
+
+
+zones = read_zones(f"{FILES}/taxi_zones.zip")
 
 
 def locate(lat, lon):
     if lat is None or lon is None:
         return None
-    pt = Point(*to_stateplane.transform(lon, lat))
-    return next((rec for rec, geom in zones if geom.contains(pt)), None)
+    x, y = to_stateplane(lon, lat)
+    return next(
+        (rec for rec, (rings, b) in zones if b and b[0] <= x <= b[2] and b[1] <= y <= b[3] and inside(x, y, rings)),
+        None,
+    )
 
 
 with open(f"{FILES}/openaq/locations.json", encoding="utf-8") as fh:

@@ -38,8 +38,8 @@ Create in one workspace (Fabric capacity or trial):
 
 ## 2. Environment
 
-Create an Environment with the public libraries **pyshp**, **pyproj** and **shapely** and attach it to
-`nb_03_silver` (it places air stations in taxi zones by point-in-polygon).
+None needed. `nb_03_silver` places air stations in taxi zones with a standard-library shapefile
+reader and point-in-polygon test, so the default Spark runtime is enough.
 
 ## 3. Notebooks
 
