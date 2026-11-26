@@ -1,9 +1,9 @@
 # %% [markdown]
-# # nb_02_bronze_openaq — land OpenAQ v3 hourly air-quality data in Bronze
+# # nb_02_bronze_openaq - land OpenAQ v3 hourly air-quality data in Bronze
 #
 # Default lakehouse: **lh_mobility**. Writes:
-# - `Files/bronze/openaq/locations.json` — all stations within 25 km of central Manhattan
-# - `Files/bronze/openaq/hours/sensor_<id>/<YYYY-MM>.json` — raw `/v3/sensors/{id}/hours` pages
+# - `Files/bronze/openaq/locations.json` - all stations within 25 km of central Manhattan
+# - `Files/bronze/openaq/hours/sensor_<id>/<YYYY-MM>.json` - raw `/v3/sensors/{id}/hours` pages
 #
 # Needs an OpenAQ API key (header `X-API-Key`). Store it in Azure Key Vault and set
 # `key_vault_url` / `key_vault_secret`, or pass `api_key` from the pipeline as a secure parameter.

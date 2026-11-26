@@ -1,5 +1,5 @@
 # %% [markdown]
-# # nb_03_silver — standardize, clean, deduplicate and enrich Bronze into Silver Delta tables
+# # nb_03_silver - standardize, clean, deduplicate and enrich Bronze into Silver Delta tables
 #
 # Default lakehouse: **lh_mobility**. Reads `Files/bronze/...` and the Dataflow Gen2 tables
 # `bronze_worldbank_gdp` and `bronze_ecb_fx`; writes:

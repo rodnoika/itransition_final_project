@@ -3,9 +3,8 @@ import type { NextConfig } from "next";
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  agentRules: false,
   experimental: {
-    agentFeedback: true,
     // The assistant can take a minute (several tool calls); the default proxy timeout is 30 s.
     proxyTimeout: 120_000,
   },

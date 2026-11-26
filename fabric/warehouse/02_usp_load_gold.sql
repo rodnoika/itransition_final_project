@@ -1,5 +1,5 @@
 /* =====================================================================================
-   gold.usp_load_gold — rebuild the Gold star schema from the Silver lakehouse tables.
+   gold.usp_load_gold - rebuild the Gold star schema from the Silver lakehouse tables.
    Uses cross-database queries to the lakehouse SQL analytics endpoint (lh_mobility.dbo.*),
    which must be in the same workspace. Called as the last activity of pl_daily_refresh.
    Full rebuild inside one transaction (DELETE+INSERT): Gold is aggregated and small

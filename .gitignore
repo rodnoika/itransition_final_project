@@ -12,6 +12,3 @@ backend/data/
 
 # Generated
 fabric/notebooks/dist/
-
-# Local tooling
-.claude/

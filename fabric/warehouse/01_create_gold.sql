@@ -1,5 +1,5 @@
 /* =====================================================================================
-   wh_analytics — Gold star schema (Fabric Warehouse, T-SQL)
+   wh_analytics - Gold star schema (Fabric Warehouse, T-SQL)
    Run once in the Warehouse SQL editor. Same table/column names as the local DuckDB gold,
    so the FastAPI queries run unchanged on both.
    Fabric Warehouse notes: no NVARCHAR/DATETIME/TINYINT; VARCHAR is UTF-8; keys are NOT ENFORCED.

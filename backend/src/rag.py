@@ -1,9 +1,4 @@
-"""Retrieval over the project's own documentation (README, data dictionary, Fabric guide, Gold DDL).
-
-The corpus is small (about a hundred sections), so a pure-Python BM25 index built at startup is
-enough: no embedding model, no API cost, no network. The assistant calls `search` with an English
-query (the docs are in English); the model translates the user's question itself.
-"""
+"""BM25 search over the project docs (README, data dictionary, Fabric guide, Gold DDL)."""
 
 from __future__ import annotations
 

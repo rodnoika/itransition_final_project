@@ -83,7 +83,7 @@ Measured on the 2024-10 to 2026-09 window: 86,504,944 clean yellow-cab trips.
 
 ## Gold tables
 
-### DimDate — one row per calendar day in the window
+### DimDate - one row per calendar day in the window
 | Column | Type | Description |
 |---|---|---|
 | DateKey | int | yyyymmdd, join key for all facts |
@@ -94,7 +94,7 @@ Measured on the 2024-10 to 2026-09 window: 86,504,944 clean yellow-cab trips.
 | DayOfWeek | int | 1 = Monday … 7 = Sunday |
 | IsWeekend | bit | Saturday or Sunday |
 
-### DimZone — 265 TLC taxi zones
+### DimZone - 265 TLC taxi zones
 | Column | Type | Description |
 |---|---|---|
 | ZoneKey | int | TLC `LocationID` |
@@ -102,7 +102,7 @@ Measured on the 2024-10 to 2026-09 window: 86,504,944 clean yellow-cab trips.
 | ZoneName | varchar | e.g. "JFK Airport" |
 | ServiceZone | varchar | Yellow Zone, Boro Zone, Airports, EWR |
 
-### DimAirLocation — OpenAQ stations within 25 km of central Manhattan
+### DimAirLocation - OpenAQ stations within 25 km of central Manhattan
 | Column | Type | Description |
 |---|---|---|
 | LocationKey | bigint | OpenAQ location id |
@@ -114,7 +114,7 @@ Measured on the 2024-10 to 2026-09 window: 86,504,944 clean yellow-cab trips.
 | IsMonitor | int | 1 = regulatory reference monitor, 0 = low-cost sensor |
 | Latitude, Longitude | float | WGS84 |
 
-### DimFX — one row per calendar day
+### DimFX - one row per calendar day
 | Column | Type | Description |
 |---|---|---|
 | DateKey | int | |
@@ -123,7 +123,7 @@ Measured on the 2024-10 to 2026-09 window: 86,504,944 clean yellow-cab trips.
 | EurPerUsd | float | 1 / UsdPerEur |
 | IsCarriedForward | bit | Rate taken from the previous business day |
 
-### DimGDP — yearly GDP, USA and Euro area (EMU)
+### DimGDP - yearly GDP, USA and Euro area (EMU)
 | Column | Type | Description |
 |---|---|---|
 | CountryCode | char(3) | `USA`, `EMU` |
@@ -132,7 +132,7 @@ Measured on the 2024-10 to 2026-09 window: 86,504,944 clean yellow-cab trips.
 | GdpUsd | float | Current US$ (nominal) |
 | GdpGrowthPct | float | Year-on-year change of GdpUsd. Euro-area figures include EUR/USD moves |
 
-### DimService — trip services
+### DimService - trip services
 | Column | Type | Description |
 |---|---|---|
 | ServiceKey | varchar | yellow, green, uber, lyft, fhv_other |
@@ -140,7 +140,7 @@ Measured on the 2024-10 to 2026-09 window: 86,504,944 clean yellow-cab trips.
 | ServiceGroup | varchar | Taxi or Ride-hail |
 | SortOrder | int | Display order |
 
-### FactTaxiDaily — grain: day × pickup zone × service
+### FactTaxiDaily - grain: day × pickup zone × service
 | Column | Type | Description |
 |---|---|---|
 | DateKey | int | Pickup date |
@@ -154,7 +154,7 @@ Measured on the 2024-10 to 2026-09 window: 86,504,944 clean yellow-cab trips.
 | TipUsd | float | Sum of tips (card tips only; cash tips are not recorded) |
 | TotalUsd | float | Sum paid by riders including tolls, surcharges, fees |
 
-### FactTaxiHourly — grain: day × hour × pickup borough × service
+### FactTaxiHourly - grain: day × hour × pickup borough × service
 | Column | Type | Description |
 |---|---|---|
 | DateKey | int | |
@@ -164,7 +164,7 @@ Measured on the 2024-10 to 2026-09 window: 86,504,944 clean yellow-cab trips.
 | Trips | bigint | |
 | TotalUsd | float | |
 
-### FactAirQualityHourly — grain: day × hour × station × pollutant
+### FactAirQualityHourly - grain: day × hour × station × pollutant
 | Column | Type | Description |
 |---|---|---|
 | DateKey | int | Local date |
@@ -174,7 +174,7 @@ Measured on the 2024-10 to 2026-09 window: 86,504,944 clean yellow-cab trips.
 | Value | float | Hourly mean in standard units |
 | Units | varchar | `µg/m³` (pm25) or `ppb` |
 
-### FactAirQualityDaily — grain: day × station × pollutant
+### FactAirQualityDaily - grain: day × station × pollutant
 | Column | Type | Description |
 |---|---|---|
 | DateKey | int | |

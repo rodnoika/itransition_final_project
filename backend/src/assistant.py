@@ -1,12 +1,7 @@
-"""Data assistant: answers questions about the project with GPT-6 Luna (OpenAI Responses API).
+"""Data assistant (OpenAI Responses API).
 
-Two kinds of tools ground every answer:
-* `search_docs`: BM25 retrieval over the project documentation (rag.py), for definitions,
-  cleaning rules, lineage and setup.
-* Analytics tools: thin wrappers over the same `Analytics` queries the dashboards use, so the
-  assistant quotes the numbers a dashboard would show. Outputs are trimmed to keep tokens low.
-
-The model never sees SQL or the database directly; it can only call these read-only functions.
+Tools: `search_docs` (BM25 over the project docs, see rag.py) and read-only wrappers around the
+`Analytics` queries used by the dashboards.
 """
 
 from __future__ import annotations

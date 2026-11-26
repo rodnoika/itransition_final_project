@@ -1,19 +1,9 @@
-"""Daily trip and revenue forecasts with scikit-learn, chosen by a rolling-origin backtest.
+"""Daily trip and revenue forecasts.
 
-Every request for a (target, service) pair:
-1. Backtests each candidate model: train on all days before a cutoff, forecast the next
-   HORIZON days, score against what happened; repeat for up to four cutoffs 90 days apart.
-2. Picks the model with the lowest mean absolute percentage error (MAPE).
-3. Refits that model on all loaded days and forecasts the next HORIZON days. The 80% band
-   comes from the chosen model's own backtest errors (10th and 90th percentiles).
-
-Features are calendar-only (trend, weekday, three yearly harmonics, US federal holidays and
-the days around them, the Christmas week), so any day in the horizon can be predicted
-directly without feeding forecasts back in. Linear models work on log(value), so weekday and
-season act as percentages.
-
-Why no logistic regression: it predicts the probability of a class (yes/no), not a quantity
-such as trips per day. The linear counterpart for numbers is linear / ridge regression.
+Each candidate model is backtested (train before a cutoff, predict the next HORIZON days, four
+cutoffs 90 days apart). The one with the lowest MAPE is refitted on all data. The 80% band is
+the 10th-90th percentile of its backtest errors. Features are calendar-only, linear models
+fit log(value).
 """
 
 from __future__ import annotations
