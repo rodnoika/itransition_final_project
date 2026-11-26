@@ -29,8 +29,50 @@ The backend runs in two modes with the same Gold schema and the same SQL:
 | Air quality | Pollution hotspots by station and time, seasonal variation |
 | Trips vs. air | How traffic relates to PM2.5/NO₂, and which boroughs and hours show the strongest link |
 | Dollars and euros | Revenue per trip in USD vs EUR, FX effect, yearly growth vs GDP and air |
+| Forecast | Trips and revenue for the next quarter, from the scikit-learn model that won the backtest |
 | Ask the data | Questions in plain language, answered from the Gold tables and the project docs |
 | Data refresh | Run and monitor the Bronze → Silver → Gold jobs |
+
+## Forecast
+
+The **Forecast** page predicts daily trips or revenue for the 92 days after the last loaded day
+(`backend/src/forecast.py`). Eight candidates compete on every request:
+
+| Family | Models |
+|---|---|
+| Rules of thumb | same weekday last year; last 4 weeks by weekday |
+| Linear | linear regression; ridge regression |
+| Trees | decision tree; random forest; gradient boosting (`HistGradientBoostingRegressor`) |
+| Hybrid | ridge for trend and season, then gradient-boosted trees on its residuals |
+
+Features are calendar-only: trend, weekday, three yearly sine/cosine pairs, US federal holidays and
+the days around them, and the Christmas week. Linear models fit `log(value)`, so weekday and season
+act as percentages.
+
+**How the winner is chosen.** A rolling-origin backtest trains each model on the data before a cutoff,
+forecasts the next 92 days and compares with what happened, at four cutoffs 90 days apart. The model
+with the lowest mean absolute percentage error (MAPE) is refitted on all data and makes the forecast.
+Its 80% band is the 10th to 90th percentile of its own backtest errors.
+
+Results on the loaded data (2024-10 to 2026-09):
+
+| Series | Winner | MAPE | Best rule of thumb |
+|---|---|---|---|
+| Trips, all services | Ridge + boosted residuals | 5.7% | 7.1% |
+| Trips, Uber and Lyft | Ridge + boosted residuals | 5.4% | 7.5% |
+| Trips, yellow cabs | Same weekday last year | 8.9% | 8.9% |
+| Revenue, all services | Random forest | 8.5% | 9.2% |
+
+A single decision tree was the worst learned model for trips (8.2%). Adding last year's value as
+a feature made the models worse in 9 of 10 trials, because it leaves only one year of rows to train on. Most of the
+error comes from a few snowstorm days in January and February 2026, which no calendar model can see:
+the median daily error of the winner is 3.1% for trips. Logistic regression is not a candidate: it
+predicts the probability of a yes/no class, not a quantity.
+
+`GET /api/forecast?target=trips|revenue&service=all|yellow|green|rideshare` returns the forecast, the
+monthly totals with ranges (revenue also in EUR at the last ECB rate) and the full model comparison.
+It takes about 5 seconds per series and is cached until the next Gold refresh. The assistant can
+answer forecast questions through the same code.
 
 ## Data assistant
 
@@ -38,7 +80,7 @@ The **Ask the data** page answers questions in any language with GPT-6 Luna (Ope
 API, `gpt-6-luna`, $0.10 / $0.50 per million input / output tokens). Set
 `ASSISTANT_MODEL=gpt-6.1-terra` for the larger model at $1 / $5. It is retrieval-augmented in two ways:
 
-* **Numbers** come from 12 read-only tools that run the same `Analytics` queries as the
+* **Numbers** come from 13 read-only tools (12 analytics queries plus the forecast) that run the same `Analytics` queries as the
   dashboards (trip totals, zones, hours, services, air by month and station, trips vs. air
   correlation, USD/EUR, yearly view). The model never sees SQL or the database.
 * **Definitions** (cleaning rules, units, lineage, table columns, Fabric setup) come from
@@ -96,7 +138,9 @@ cd backend
 The suite builds a small synthetic Silver layer with known answers (exact totals, a perfectly
 linear trips-vs-PM2.5 relationship, weekend FX carry-forward), runs the Gold build and the API
 against it, and parses an OpenAQ response fixture. The assistant tests replay scripted Responses
-API turns through a fake client, so they need no OpenAI key.
+API turns through a fake client, so they need no OpenAI key. The forecast tests use a generated
+two-year series with a known trend, weekly shape and holidays, and check that the learned models beat
+the baselines and that the 80% band covers held-out data.
 
 ## API
 
@@ -113,6 +157,7 @@ Interactive docs at http://127.0.0.1:8000/docs. All analytics endpoints take
 | `GET /api/air/{daily,hourly,locations,monthly}` | Pollutant series and station ranking |
 | `GET /api/correlation` | Daily overlay, Pearson r overall, by borough, by hour, spike days |
 | `GET /api/economy/fx`, `GET /api/economy/yearly` | USD vs EUR revenue, FX effect, yearly view with GDP |
+| `GET /api/forecast` | Next-quarter forecast of trips or revenue, with the model comparison |
 | `GET /api/assistant/status`, `POST /api/assistant/chat` | Data assistant: `{"messages": [{"role": "user", "content": "..."}]}` → answer, tools used, doc sources, tokens |
 | `GET /api/jobs`, `POST /api/jobs/{key}/run`, `GET /api/jobs/{key}/instances[/{id}]` | Refresh jobs |
 

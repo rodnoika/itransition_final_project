@@ -10,6 +10,7 @@ const ITEMS = [
   { href: "/air", label: "Air quality", swatch: "bg-air" },
   { href: "/correlation", label: "Trips vs. air", swatch: "bg-[linear-gradient(90deg,var(--taxi)_50%,var(--air)_50%)]" },
   { href: "/economy", label: "Dollars and euros", swatch: "bg-[linear-gradient(90deg,var(--usd)_50%,var(--eur)_50%)]" },
+  { href: "/forecast", label: "Forecast", swatch: "bg-[linear-gradient(90deg,var(--taxi)_50%,var(--usd)_50%)]" },
   { href: "/assistant", label: "Ask the data", swatch: "bg-ink-3" },
   { href: "/pipelines", label: "Data refresh", swatch: "bg-line-strong" },
 ] as const;
@@ -27,12 +28,14 @@ function Links() {
     return keep.size ? `?${keep}` : "";
   };
   const qs = carry(["start", "end", "service"]);
-  const rangeOnly = carry(["start", "end"]); // the air page has no service filter
+  const rangeOnly = carry(["start", "end"]);
+  const serviceOnly = carry(["service"]);
   return (
     <ul className="flex gap-1 overflow-x-auto md:flex-col md:gap-0.5 md:overflow-visible">
       {ITEMS.map((it) => {
         const active = it.href === "/" ? path === "/" : path.startsWith(it.href);
-        const linkQs = it.href === "/air" ? rangeOnly : qs;
+        // The air page has no service filter; the forecast always starts after the last loaded day.
+        const linkQs = it.href === "/air" ? rangeOnly : it.href === "/forecast" ? serviceOnly : qs;
         return (
           <li key={it.href} className="shrink-0">
             <Link

@@ -63,6 +63,44 @@ export function filters(sp: Search) {
 
 // ----------------------------------------------------------------- response types
 
+export type ForecastTarget = "trips" | "revenue";
+export type ModelScore = {
+  key: string;
+  label: string;
+  family: "baseline" | "linear" | "tree" | "hybrid";
+  mape: number;
+  median_ape: number;
+  mae: number;
+  fold_mape: number[];
+};
+export type Forecast = {
+  target: ForecastTarget;
+  unit: string;
+  service: ServiceFilter;
+  trained_through: string;
+  history_days: number;
+  horizon_days: number;
+  model: { key: string; label: string; family: string };
+  band: { coverage: number; monthly_from_backtest: boolean };
+  backtest: { folds: number; test_windows: Range[]; scores: ModelScore[] };
+  history: { date: string; value: number }[];
+  daily: { date: string; value: number; low: number; high: number }[];
+  monthly: {
+    month: string;
+    value: number;
+    low: number;
+    high: number;
+    per_day: number;
+    days: number;
+    complete: boolean;
+    value_eur_at_last_rate?: number;
+  }[];
+  usd_per_eur_last?: number;
+  /** Same weekdays 52 weeks before the forecast window. */
+  last_year: { per_day: number; days: number } | null;
+  seconds: number;
+};
+
 export type Range = { start: string; end: string };
 export type ParamMeta = { label: string; units: string; guideline: number; guideline_label: string };
 

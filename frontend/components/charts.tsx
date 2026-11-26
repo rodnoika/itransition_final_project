@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Area,
   Bar,
   BarChart,
   CartesianGrid,
@@ -64,6 +65,7 @@ export function TimeChart({
   reference,
   height = 280,
   autoDomain = false,
+  band,
 }: {
   data: Row[];
   x: string;
@@ -75,6 +77,8 @@ export function TimeChart({
   height?: number;
   /** Fit the left axis to the data instead of starting at zero (rates, prices). */
   autoDomain?: boolean;
+  /** Shaded range on the left axis; data[key] holds [low, high]. */
+  band?: { key: string; label: string; color: string };
 }) {
   const xf = xFormat[xKind];
   return (
@@ -92,9 +96,22 @@ export function TimeChart({
             formatter={(v, name) => {
               const s = series.find((s) => s.label === name);
               const f = s?.axis === "right" && right ? F[right] : F[left];
+              if (Array.isArray(v) && v.length === 2) return [`${F[left](Number(v[0]))} – ${F[left](Number(v[1]))}`, name];
               return [typeof v === "number" ? f(v) : String(v ?? "–"), name];
             }}
           />
+          {band ? (
+            <Area
+              yAxisId="left"
+              dataKey={band.key}
+              name={band.label}
+              stroke="none"
+              fill={band.color}
+              fillOpacity={0.18}
+              isAnimationActive={false}
+              connectNulls={false}
+            />
+          ) : null}
           {reference ? (
             <ReferenceLine
               yAxisId={reference.axis ?? "left"}

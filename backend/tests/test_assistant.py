@@ -166,11 +166,17 @@ def test_every_tool_runs_on_synthetic_gold(app_module):
         "traffic_air_correlation": {"start": None, "end": None, "parameter": "pm25", "service": None},
         "revenue_usd_eur": {"start": None, "end": None, "service": None},
         "yearly_overview": {"service": None},
+        "forecast": {"target": "trips", "service": None},
     }
-    from assistant import TOOLS
+    from assistant import TOOLS, ToolError
 
     assert {t["name"] for t in TOOLS} == set(args) == set(tools.handlers)
     for name, a in args.items():
+        if name == "forecast":
+            # One synthetic month is far too short; the model must get a clear reason back.
+            with pytest.raises(ToolError, match="at least"):
+                tools.call(name, a)
+            continue
         out = tools.call(name, a)
         json.dumps(out)  # everything the model sees must serialise
     assert tools.call("top_pickup_zones", args["top_pickup_zones"])["zones"].__len__() <= 3

@@ -12,5 +12,7 @@ pyproj>=3.7
 shapely>=2.1
 # data assistant (GPT-6 Luna via the Responses API)
 openai>=3.59
+# trip and revenue forecasts (model comparison by backtest)
+scikit-learn>=1.9
 # tests
 pytest>=8

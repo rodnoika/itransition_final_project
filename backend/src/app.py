@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from analytics import Analytics
 from assistant import AnalyticsTools, Assistant, AssistantNotConfiguredError
 from db import GoldNotBuiltError, LocalDatabase, get_database
+from forecast import InsufficientHistoryError, TripForecaster
 from jobs import (
     FabricJobRunner,
     JobAlreadyRunningError,
@@ -35,12 +36,14 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 settings = get_settings()
 database = get_database(settings)
 analytics = Analytics(database, settings.query_cache_seconds)
+forecaster = TripForecaster(analytics)
 
 
 def _on_gold_built(path: Any) -> None:
     if isinstance(database, LocalDatabase):
         database.swap_in(path)
     analytics.clear_cache()
+    forecaster.clear()
 
 
 runner: JobRunner = (
@@ -48,7 +51,7 @@ runner: JobRunner = (
 )
 
 assistant = Assistant(
-    AnalyticsTools(analytics, DocIndex.from_repo()),
+    AnalyticsTools(analytics, DocIndex.from_repo(), forecaster),
     (lambda: openai.OpenAI(api_key=settings.openai_api_key, timeout=90.0, max_retries=2))
     if settings.openai_api_key
     else None,
@@ -192,6 +195,17 @@ def economy_fx(r: R, service: Service = "all") -> dict[str, Any]:
 @app.get("/api/economy/yearly")
 def economy_yearly(service: Service = "all") -> dict[str, Any]:
     return analytics.economy_yearly(service)
+
+
+# --------------------------------------------------------------------------- forecast
+
+
+@app.get("/api/forecast")
+def trip_forecast(target: Literal["trips", "revenue"] = "trips", service: Service = "all") -> Any:
+    try:
+        return forecaster.run(target, service)
+    except InsufficientHistoryError as exc:
+        return JSONResponse(status_code=409, content={"detail": str(exc), "code": "insufficient_history"})
 
 
 # --------------------------------------------------------------------------- assistant

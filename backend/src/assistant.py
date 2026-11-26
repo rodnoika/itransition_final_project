@@ -19,6 +19,7 @@ from datetime import date
 from typing import Any, Callable, Protocol
 
 from analytics import NYC_BOROUGHS, PARAMETERS, Analytics
+from forecast import InsufficientHistoryError
 from rag import DocIndex
 
 log = logging.getLogger(__name__)
@@ -45,6 +46,8 @@ How to answer:
 - service: "all", "yellow", "green" or "rideshare" (Uber, Lyft and other high-volume for-hire).
 - Correlation r: |r| < 0.1 negligible, < 0.3 weak, < 0.5 moderate, otherwise strong. Correlation
   does not show cause; say so when you report one.
+- Forecasts are estimates. When you give one, state the 80% range, the model that made it and its
+  backtest error (MAPE), and that weather and one-off events are not in the model.
 - PM2.5 is in µg/m³; NO2 and O3 are in ppb. NO2 has no monitor inside NYC, so its values come from
   regulatory monitors within 25 km (mostly New Jersey); mention this when you report NO2.
 - Be brief: a direct answer first, then two to five supporting facts. Round sensibly (e.g. 796k
@@ -162,6 +165,16 @@ TOOLS: list[dict[str, Any]] = [
         {"start": START, "end": END, "service": SERVICE},
     ),
     _tool(
+        "forecast",
+        "Machine-learning forecast of daily trips or revenue (USD) for the next ~3 months after the "
+        "last loaded day: monthly totals with an 80% range, the model chosen by backtest and its error, "
+        "and how the other scikit-learn models scored. Revenue also comes in EUR at the last ECB rate.",
+        {
+            "target": {"type": "string", "enum": ["trips", "revenue"], "description": "trips or revenue"},
+            "service": SERVICE,
+        },
+    ),
+    _tool(
         "yearly_overview",
         "Per calendar year: trips per day, revenue per day, average PM2.5/NO2/O3, US and euro-area "
         "nominal GDP (current USD) and growth. Partial years are marked by days < 365.",
@@ -197,9 +210,10 @@ def _limit(v: Any, default: int, hi: int = 30) -> int:
 
 
 class AnalyticsTools:
-    def __init__(self, analytics: Analytics, docs: DocIndex):
+    def __init__(self, analytics: Analytics, docs: DocIndex, forecaster: Any = None):
         self.a = analytics
         self.docs = docs
+        self.forecaster = forecaster
         self.handlers: dict[str, Callable[..., Any]] = {
             "search_docs": self.search_docs,
             "get_coverage": self.get_coverage,
@@ -213,6 +227,7 @@ class AnalyticsTools:
             "air_stations": self.air_stations,
             "traffic_air_correlation": self.traffic_air_correlation,
             "revenue_usd_eur": self.revenue_usd_eur,
+            "forecast": self.forecast,
             "yearly_overview": self.yearly_overview,
         }
 
@@ -409,6 +424,35 @@ class AnalyticsTools:
             "note": "fx_effect_eur = EUR revenue at daily ECB rates minus EUR revenue at this period's average "
             "rate. Positive = the stronger dollar added euros.",
             "months": months,
+        }
+
+    def forecast(self, target: str, service: str | None) -> dict[str, Any]:
+        if self.forecaster is None:
+            raise ToolError("Forecasting is not available.")
+        if target not in ("trips", "revenue"):
+            raise ToolError("target must be trips or revenue")
+        try:
+            r = self.forecaster.run(target, self._service(service))
+        except InsufficientHistoryError as exc:
+            raise ToolError(str(exc)) from None
+        scores = r["backtest"]["scores"]
+        return {
+            "target": target,
+            "unit": r["unit"],
+            "service": r["service"],
+            "trained_through": r["trained_through"],
+            "chosen_model": r["model"]["label"],
+            "chosen_model_error": {"mape_pct": scores[0]["mape"], "median_ape_pct": scores[0]["median_ape"]},
+            "how_chosen": f"Lowest MAPE when forecasting {r['horizon_days']} days ahead from "
+            f"{r['backtest']['folds']} past cutoffs (rolling-origin backtest).",
+            "all_models_mape_pct": {s["label"]: s["mape"] for s in scores},
+            "range_note": "low/high is an 80% range from the chosen model's backtest errors. Weather "
+            "(e.g. snowstorms) and one-off events are not in the model.",
+            "monthly": [
+                {k: m[k] for k in ("month", "value", "low", "high", "per_day", "complete", "value_eur_at_last_rate") if k in m}
+                for m in r["monthly"]
+            ],
+            **({"usd_per_eur_last": r["usd_per_eur_last"]} if "usd_per_eur_last" in r else {}),
         }
 
     def yearly_overview(self, service: str | None) -> dict[str, Any]:
