@@ -109,6 +109,9 @@ body {
   color: var(--ink);
   font-size: 13px;
 }
+.recharts-tooltip-wrapper .recharts-tooltip-label {
+  color: var(--ink-2);
+}
 
 /* Navigation feedback (components/pending-hint.tsx). Hidden for the first 150 ms. */
 .pending-spinner {

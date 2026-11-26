@@ -99,6 +99,8 @@ export function TimeChart({
               if (Array.isArray(v) && v.length === 2) return [`${F[left](Number(v[0]))} – ${F[left](Number(v[1]))}`, name];
               return [typeof v === "number" ? f(v) : String(v ?? "–"), name];
             }}
+            // Series colours (e.g. the pale bar fill) can vanish on the tooltip background; the legend names them.
+            itemStyle={{ color: "var(--ink)" }}
           />
           {band ? (
             <Area
@@ -179,6 +181,8 @@ export function SignedBars({
           <Tooltip
             labelFormatter={(v) => (xf ? xf(v as string | number) : String(v))}
             formatter={(v) => [typeof v === "number" ? F[format](v) : "–", y === "r" ? "r" : ""]}
+            itemStyle={{ color: "var(--ink)" }}
+            cursor={{ fill: "var(--surface-2)" }}
           />
           <Bar dataKey={y} isAnimationActive={false}>
             {data.map((d, i) => (
@@ -227,8 +231,9 @@ export function Scatterplot({
           <YAxis type="number" dataKey={y} name={yLabel} width={56} tickLine={false} domain={["auto", "auto"]} />
           <ZAxis range={[18, 18]} />
           <Tooltip
-            cursor={{ strokeDasharray: "3 3" }}
+            cursor={{ strokeDasharray: "3 3", stroke: "var(--ink-3)" }}
             formatter={(v, name) => [typeof v === "number" ? (name === xLabel ? fmt.int(v) : fmt.num(v, 1)) : String(v), name]}
+            itemStyle={{ color: "var(--ink)" }}
           />
           <Scatter data={data} isAnimationActive={false}>
             {data.map((d, i) => (
