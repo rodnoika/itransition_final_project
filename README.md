@@ -62,8 +62,8 @@ Most of the error comes from a few snowstorm days in early 2026; weather is not 
 
 ## Deploy
 
-Public demo: API on Azure Container Apps (`Dockerfile`, read-only data snapshot), web app on Vercel.
-Steps in [docs/deploy.md](docs/deploy.md).
+Public demo: API on Azure App Service (read-only data snapshot), web app on Vercel. Steps in
+[docs/deploy.md](docs/deploy.md).
 
 ## Tests
 
